@@ -38,7 +38,11 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_AUTH_REDIRECT_URI', env('APP_URL', 'http://localhost') . '/auth/google/callback'),
         'redirect_uri' => env('GOOGLE_REDIRECT_URI'),
+        'auto_register' => env('GOOGLE_AUTH_AUTO_REGISTER', true),
+        'default_role' => env('GOOGLE_AUTH_DEFAULT_ROLE', null),
+        'allowed_domains' => env('GOOGLE_AUTH_ALLOWED_DOMAINS', null),
     ],
 
 ];

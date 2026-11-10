@@ -25,6 +25,7 @@ class CheckMaintenanceMode
         if ($request->is('maintenance') ||
             $request->is('login') ||
             $request->is('logout') ||
+            $request->is('auth/google*') ||
             $request->is('system/maintenance/toggle') ||
             $request->is('assessment/*') ||
             $request->is('build/*') ||
