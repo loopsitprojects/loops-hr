@@ -37,20 +37,30 @@ class AssessmentSubmitted extends Notification
      */
     public function toMail(object $notifiable): MailMessage
     {
+        $candidate = $this->assessment->candidate;
         $url = route('recruitment.designation', [
-            'department' => $this->assessment->candidate->department_id,
-            'designation' => $this->assessment->candidate->designation_id,
-            'candidate_id' => $this->assessment->candidate->id
+            'department' => $candidate->department_id,
+            'designation' => $candidate->designation_id,
+            'candidate_id' => $candidate->id,
         ]);
 
+        $designationName = $candidate->designation()->first()?->name
+            ?? (is_string($candidate->designation) ? $candidate->designation : $candidate->designation?->name);
+
+        $fromAddress = config('mail.from.address') ?: 'careers@loopsintegrated.com';
+
         return (new MailMessage)
-                    ->subject('Assessment Submitted: ' . $this->assessment->candidate->name)
-                    ->greeting('Hello ' . $notifiable->name . ',')
-                    ->line($this->assessment->candidate->name . ' has submitted their assessment test.')
-                    ->line('**Test:** ' . $this->assessment->test->name)
-                    ->line('**Submission Link:** ' . $this->assessment->submission_link)
-                    ->action('View Candidate', $url)
-                    ->line('Thank you for using our application!');
+            ->from($fromAddress, 'Loops HR Team')
+            ->subject('Assessment Submitted: ' . $candidate->name)
+            ->view('emails.assessment-submitted', [
+                'recipientName' => $notifiable->name ?? 'Team',
+                'candidateName' => $candidate->name,
+                'designationName' => $designationName,
+                'testName' => $this->assessment->test->name ?? 'Assessment',
+                'submissionLink' => $this->assessment->submission_link,
+                'submittedAt' => ($this->assessment->updated_at ?? now())->format('M j, Y \a\t g:i A'),
+                'candidateUrl' => $url,
+            ]);
     }
 
     /**

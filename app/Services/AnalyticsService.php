@@ -100,7 +100,6 @@ class AnalyticsService
         $subQueryHired = DB::table('candidates')
             ->select('department_id', DB::raw('count(*) as count'))
             ->whereIn('stage', ['joined', 'offer_accepted'])
-            ->where('is_archived', false)
             ->when($startDate, function($q) use ($startDate, $endDate) {
                 $q->where(function($sq) use ($startDate, $endDate) {
                     $sq->whereBetween('finalized_at', [$startDate, $endDate])
@@ -115,7 +114,6 @@ class AnalyticsService
         $subQueryAvg = DB::table('candidates')
             ->select('department_id', DB::raw('AVG(DATEDIFF(finalized_at, created_at)) as avg_days'))
             ->whereIn('stage', ['joined', 'offer_accepted'])
-            ->where('is_archived', false)
             ->when($startDate, fn($q) => $q->whereBetween('finalized_at', [$startDate, $endDate]))
             ->groupBy('department_id');
              
@@ -139,8 +137,7 @@ class AnalyticsService
         // Get designations with application counts and assessment counts
         $designationsQuery = DB::table('designations')
             ->leftJoin('candidates', function($join) use ($startDate, $endDate) {
-                $join->on('designations.id', '=', 'candidates.designation_id')
-                    ->where('candidates.is_archived', false);
+                $join->on('designations.id', '=', 'candidates.designation_id');
                 if ($startDate) $join->where('candidates.created_at', '>=', $startDate);
                 if ($endDate) $join->where('candidates.created_at', '<=', $endDate);
             })
@@ -178,7 +175,6 @@ class AnalyticsService
         // Get avg expected salary per designation
         $avgSalaryQuery = DB::table('candidates')
             ->select('designation_id', DB::raw('AVG(CAST(REPLACE(expected_salary, ",", "") AS DECIMAL(15,2))) as avg_salary'))
-            ->where('is_archived', false)
             ->whereNotNull('expected_salary')
             ->where('expected_salary', '>', 0);
 
@@ -195,7 +191,6 @@ class AnalyticsService
 
         // Get stage breakdown per designation
         $stageQuery = DB::table('candidates')
-            ->where('is_archived', false)
             ->select('designation_id', 'stage', DB::raw('count(*) as count'));
 
         if ($startDate) {
@@ -228,13 +223,13 @@ class AnalyticsService
     public function getOverviewStats(?int $departmentId = null, ?string $startDate = null, ?string $endDate = null): array
     {
         // Total Applications: based on created_at (new intake)
-        $totalAppsQuery = Candidate::query()->where('is_archived', false);
+        $totalAppsQuery = Candidate::query();
         if ($departmentId) $totalAppsQuery->where('department_id', $departmentId);
         if ($startDate && $endDate) $totalAppsQuery->whereBetween('created_at', [$startDate, $endDate]);
         $totalApps = $totalAppsQuery->count();
 
         // Hired & Rejected: based on finalized_at (or updated_at as fallback)
-        $terminalQuery = Candidate::query()->where('is_archived', false);
+        $terminalQuery = Candidate::query();
         if ($departmentId) $terminalQuery->where('department_id', $departmentId);
         
         if ($startDate && $endDate) {

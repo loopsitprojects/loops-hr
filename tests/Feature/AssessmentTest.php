@@ -162,4 +162,36 @@ class AssessmentTest extends TestCase
         $assessment->refresh();
         $this->assertEquals($docsUrl, $assessment->submission_link);
     }
+
+    public function test_assessment_submitted_notification_email_uses_branded_template()
+    {
+        $assessment = $this->createCandidateAssessment([
+            'status' => 'Submitted',
+            'submission_link' => 'https://drive.google.com/drive/folders/1azms8IZPVQmmh7HQWIhlCf4qDaDcERNp?usp=sharing',
+        ]);
+
+        $recipient = User::factory()->create([
+            'name' => 'Dilmith Ranasinghe',
+            'role' => User::ROLE_HR_ADMIN,
+        ]);
+
+        $notification = new \App\Notifications\AssessmentSubmitted($assessment);
+        $mailMessage = $notification->toMail($recipient);
+
+        $this->assertSame('Assessment Submitted: Jane Candidate', $mailMessage->subject);
+        $this->assertSame('Loops HR Team', $mailMessage->from[1]);
+
+        $html = view($mailMessage->view, $mailMessage->viewData)->render();
+
+        $this->assertStringContainsString('Loops Integrated', $html);
+        $this->assertStringContainsString('LoopsHR Recruitment System', $html);
+        $this->assertStringContainsString('Assessment Received', $html);
+        $this->assertStringContainsString('Hello Dilmith Ranasinghe,', $html);
+        $this->assertStringContainsString('Jane Candidate', $html);
+        $this->assertStringContainsString('Fullstack Challenge', $html);
+        $this->assertStringContainsString($assessment->submission_link, $html);
+        $this->assertStringContainsString('View Candidate', $html);
+        $this->assertStringNotContainsString('Regards, Laravel', $html);
+        $this->assertStringNotContainsString('© ' . date('Y') . ' Laravel', $html);
+    }
 }
