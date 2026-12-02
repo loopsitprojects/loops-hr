@@ -175,7 +175,7 @@
                     <td>{{ $row->stages['offer_accepted'] ?? 0 }}</td>
                     <td>{{ $row->stages['joined'] ?? 0 }}</td>
                     <td>{{ $row->stages['rejected'] ?? 0 }}</td>
-                    <td>{{ $row->avg_time_to_hire ?? 0 }}d</td>
+                    <td>{{ $row->avg_time_to_hire !== null ? $row->avg_time_to_hire . 'd' : '-' }}</td>
                     <td style="font-weight: bold;">{{ $row->avg_expected_salary > 0 ? number_format($row->avg_expected_salary) : '-' }}</td>
                 </tr>
                 @endforeach

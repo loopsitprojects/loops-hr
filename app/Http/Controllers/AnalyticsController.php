@@ -153,7 +153,7 @@ class AnalyticsController extends Controller
                         $row->stages['offer_accepted'] ?? 0,
                         $row->stages['joined'] ?? 0,
                         $row->stages['rejected'] ?? 0,
-                        $row->avg_time_to_hire . 'd',
+                        $row->avg_time_to_hire !== null ? $row->avg_time_to_hire . 'd' : '-',
                         $row->avg_expected_salary > 0 ? $row->avg_expected_salary : '-'
                     ]);
                 }

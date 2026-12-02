@@ -11,6 +11,22 @@ use Illuminate\Support\Collection;
 class AnalyticsService
 {
     /**
+     * Build the SQL AVG expression for days from candidate creation to joining.
+     */
+    protected function avgDaysToJoinSelect(string $tablePrefix = ''): string
+    {
+        $col = fn (string $name) => $tablePrefix ? "{$tablePrefix}.{$name}" : $name;
+        $diff = sprintf(
+            'DATEDIFF(COALESCE(%s, %s), %s)',
+            $col('finalized_at'),
+            $col('updated_at'),
+            $col('created_at')
+        );
+
+        return "AVG(CASE WHEN {$diff} > 0 THEN {$diff} ELSE 0 END) as avg_days";
+    }
+
+    /**
      * Get Hiring Volume: Number of 'Hired' candidates grouped by Department and Month.
      * Hired status corresponds to 'joined' or maybe 'offer_accepted'? 
      * User said "Hired", typically implies 'joined'. I will check if 'joined' is the final state.
@@ -62,22 +78,21 @@ class AnalyticsService
     }
 
     /**
-     * Avg Time-to-Hire: The average difference between created_at and finalized_at per department.
+     * Avg Time-to-Hire: The average difference between created_at and joining date per department.
      */
     public function getAverageTimeToHire(?string $startDate = null, ?string $endDate = null): Collection
     {
         $query = Candidate::query()
             ->select(
                 'departments.name as department_name',
-                DB::raw('AVG(DATEDIFF(candidates.finalized_at, candidates.created_at)) as avg_days')
+                DB::raw($this->avgDaysToJoinSelect('candidates'))
             )
             ->join('departments', 'candidates.department_id', '=', 'departments.id')
-            ->whereNotNull('candidates.finalized_at')
             ->whereNotNull('candidates.created_at')
-            ->whereIn('candidates.stage', ['joined', 'offer_accepted']);
+            ->where('candidates.stage', 'joined');
 
         if ($startDate && $endDate) {
-            $query->whereBetween('candidates.finalized_at', [$startDate, $endDate]);
+            $query->whereBetween('candidates.created_at', [$startDate, $endDate]);
         }
 
         return $query->groupBy('department_name')
@@ -112,9 +127,10 @@ class AnalyticsService
             ->groupBy('department_id');
             
         $subQueryAvg = DB::table('candidates')
-            ->select('department_id', DB::raw('AVG(DATEDIFF(finalized_at, created_at)) as avg_days'))
-            ->whereIn('stage', ['joined', 'offer_accepted'])
-            ->when($startDate, fn($q) => $q->whereBetween('finalized_at', [$startDate, $endDate]))
+            ->select('department_id', DB::raw($this->avgDaysToJoinSelect()))
+            ->where('stage', 'joined')
+            ->whereNotNull('created_at')
+            ->when($startDate && $endDate, fn($q) => $q->whereBetween('created_at', [$startDate, $endDate]))
             ->groupBy('department_id');
              
         $results = DB::table('departments')
@@ -157,15 +173,14 @@ class AnalyticsService
             $designationsQuery->where('designations.department_id', $departmentId);
         }
 
-        // Get avg time to hire per designation
+        // Get avg time to hire (time to join) per designation
         $avgTimeQuery = DB::table('candidates')
-            ->select('designation_id', DB::raw('AVG(DATEDIFF(finalized_at, created_at)) as avg_days'))
-            ->whereIn('stage', ['joined', 'offer_accepted'])
-            ->whereNotNull('finalized_at')
+            ->select('designation_id', DB::raw($this->avgDaysToJoinSelect()))
+            ->where('stage', 'joined')
             ->whereNotNull('created_at');
 
-        if ($startDate) $avgTimeQuery->where('finalized_at', '>=', $startDate);
-        if ($endDate) $avgTimeQuery->where('finalized_at', '<=', $endDate);
+        if ($startDate) $avgTimeQuery->where('created_at', '>=', $startDate);
+        if ($endDate) $avgTimeQuery->where('created_at', '<=', $endDate);
         if ($departmentId) $avgTimeQuery->where('department_id', $departmentId);
 
         $avgTimeToHireBreakdown = $avgTimeQuery->groupBy('designation_id')
@@ -211,7 +226,8 @@ class AnalyticsService
         // Merge stage breakdown, avg time to hire, and avg salary into designations
         return $designations->map(function ($designation) use ($stageBreakdown, $avgTimeToHireBreakdown, $avgSalaryBreakdown) {
             $designation->stages = $stageBreakdown->get($designation->id, collect())->pluck('count', 'stage')->toArray();
-            $designation->avg_time_to_hire = round($avgTimeToHireBreakdown->get($designation->id, 0), 1);
+            $avgDays = $avgTimeToHireBreakdown->get($designation->id);
+            $designation->avg_time_to_hire = $avgDays !== null ? round((float) $avgDays, 1) : null;
             $designation->avg_expected_salary = round($avgSalaryBreakdown->get($designation->id, 0), 0);
             return $designation;
         });
@@ -252,13 +268,12 @@ class AnalyticsService
         $activeDesignationsCount = $activeDesignationsCount->count();
 
         $avgTimeQuery = Candidate::query()
-            ->whereIn('stage', ['joined', 'offer_accepted'])
-            ->whereNotNull('finalized_at')
+            ->where('stage', 'joined')
             ->whereNotNull('created_at');
         if ($departmentId) $avgTimeQuery->where('department_id', $departmentId);
-        if ($startDate && $endDate) $avgTimeQuery->whereBetween('finalized_at', [$startDate, $endDate]);
+        if ($startDate && $endDate) $avgTimeQuery->whereBetween('created_at', [$startDate, $endDate]);
         
-        $avgTime = $avgTimeQuery->selectRaw('AVG(DATEDIFF(finalized_at, created_at)) as avg_days')->value('avg_days');
+        $avgTime = $avgTimeQuery->selectRaw($this->avgDaysToJoinSelect())->value('avg_days');
 
         return [
             'total_apps' => $totalApps,
@@ -329,10 +344,17 @@ class AnalyticsService
             if ($departmentId) $hireQuery->where('department_id', $departmentId);
             $hired[] = $hireQuery->count();
 
-            // Avg Time to Hire for those hired in this month
-            $velQuery = Candidate::query()->whereIn('stage', ['joined', 'offer_accepted'])->whereBetween('finalized_at', [$startOfMonth, $endOfMonth]);
+            // Avg Time to Hire for those joined in this month
+            $velQuery = Candidate::query()->where('stage', 'joined')->whereNotNull('created_at')
+                ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                    $q->whereBetween('finalized_at', [$startOfMonth, $endOfMonth])
+                      ->orWhere(function ($sq) use ($startOfMonth, $endOfMonth) {
+                          $sq->whereNull('finalized_at')
+                             ->whereBetween('updated_at', [$startOfMonth, $endOfMonth]);
+                      });
+                });
             if ($departmentId) $velQuery->where('department_id', $departmentId);
-            $avgVel = $velQuery->selectRaw('AVG(DATEDIFF(finalized_at, created_at)) as avg_days')->value('avg_days');
+            $avgVel = $velQuery->selectRaw($this->avgDaysToJoinSelect())->value('avg_days');
             $velocity[] = round($avgVel ?? 0, 1);
         }
 
@@ -361,9 +383,9 @@ class AnalyticsService
             if ($startDate && $endDate) $volQuery->whereBetween('created_at', [$startDate, $endDate]);
             $volumes[] = $volQuery->count();
 
-            $speedQuery = Candidate::query()->where('department_id', $dept->id)->where('stage', 'joined');
-            if ($startDate && $endDate) $speedQuery->whereBetween('finalized_at', [$startDate, $endDate]);
-            $avgSpeed = $speedQuery->selectRaw('AVG(DATEDIFF(finalized_at, created_at)) as avg_days')->value('avg_days');
+            $speedQuery = Candidate::query()->where('department_id', $dept->id)->where('stage', 'joined')->whereNotNull('created_at');
+            if ($startDate && $endDate) $speedQuery->whereBetween('created_at', [$startDate, $endDate]);
+            $avgSpeed = $speedQuery->selectRaw($this->avgDaysToJoinSelect())->value('avg_days');
             $speeds[] = round($avgSpeed ?? 0, 1);
         }
 

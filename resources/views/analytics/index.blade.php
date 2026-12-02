@@ -350,7 +350,7 @@
                                         <span class="text-xs font-black text-rose-500">{{ $row->stages['rejected'] ?? 0 }}</span>
                                     </td>
                                     <td class="px-2 py-5 bg-slate-50/50 dark:bg-slate-800/30 border-y border-slate-100 dark:border-slate-800 text-center">
-                                        <span class="text-xs font-black text-amber-600">{{ $row->avg_time_to_hire ?? 0 }}d</span>
+                                        <span class="text-xs font-black text-amber-600">{{ $row->avg_time_to_hire !== null ? $row->avg_time_to_hire . 'd' : '-' }}</span>
                                     </td>
                                     <td class="px-2 py-5 bg-slate-50/50 dark:bg-slate-800/30 border-r border-y border-slate-100 dark:border-slate-800 text-center text-center">
                                         <span class="text-xs font-black text-blue-600">{{ $row->avg_expected_salary > 0 ? number_format($row->avg_expected_salary) : '-' }}</span>
