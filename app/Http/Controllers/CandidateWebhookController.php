@@ -81,7 +81,9 @@ class CandidateWebhookController extends Controller
             if ($departmentName || $postName) {
                 // If department name is provided, find or create it
                 if ($departmentName) {
-                    $department = Department::where('name', 'LIKE', "%{$departmentName}%")->first();
+                    // Exact name first: a loose match alone sends "IT" to "Digital Marketing"
+                    $department = Department::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($departmentName))])->first()
+                        ?? Department::where('name', 'LIKE', "%{$departmentName}%")->first();
                     if (!$department) {
                         $department = Department::create(['name' => $departmentName]);
                         Log::info('New department created from webhook', ['name' => $departmentName]);
@@ -90,11 +92,12 @@ class CandidateWebhookController extends Controller
 
                 if ($postName) {
                     // Try to find designation within the identified department, or any department if none identified
-                    $designationQuery = Designation::where('name', 'LIKE', "%{$postName}%");
+                    // Exact name only: a loose match sends "Content Creator" to "AI Content Creator"
+                    $designationQuery = Designation::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($postName))]);
                     if ($department) {
                         $designationQuery->where('department_id', $department->id);
                     }
-                    $designation = $designationQuery->first();
+                    $designation = $designationQuery->orderByDesc('is_active')->orderBy('id')->first();
                     
                     if (!$designation) {
                         // Use identified department or default
