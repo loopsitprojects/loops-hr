@@ -116,4 +116,25 @@ class Candidate extends Model
     {
         return explode(' ', trim($this->name))[0];
     }
+
+    /**
+     * Resolve the human-readable designation name whether stored as a relation or raw string.
+     */
+    public function designationName(): ?string
+    {
+        return $this->designation()->first()?->name
+            ?? (is_string($this->designation) ? $this->designation : $this->designation?->name);
+    }
+
+    /**
+     * Build the recruitment designation URL focused on this candidate.
+     */
+    public function recruitmentUrl(bool $absolute = true): string
+    {
+        return route('recruitment.designation', [
+            'department' => $this->department_id,
+            'designation' => $this->designation_id,
+            'candidate_id' => $this->id,
+        ], $absolute);
+    }
 }

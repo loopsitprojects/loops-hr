@@ -41,20 +41,20 @@ class NewCandidateApplication extends Notification implements ShouldQueue
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $url = route('recruitment.designation', [
-            'department' => $this->candidate->department_id,
-            'designation' => $this->candidate->designation_id,
-            'candidate_id' => $this->candidate->id
-        ]);
+        $fromAddress = config('mail.from.address') ?: 'careers@loopsintegrated.com';
 
         return (new MailMessage)
-                    ->subject('New Candidate Application: ' . $this->candidate->name)
-                    ->greeting('Hello HR Team,')
-                    ->line('A new candidate has applied for the position of **' . $this->candidate->designation . '**.')
-                    ->line('**Name:** ' . $this->candidate->name)
-                    ->line('**Email:** ' . $this->candidate->email)
-                    ->action('View Application', $url)
-                    ->line('Thank you for using our application!');
+            ->from($fromAddress, 'Loops HR Team')
+            ->subject('New Candidate Application: ' . $this->candidate->name)
+            ->view('emails.new-candidate-application', [
+                'recipientName' => 'HR Team',
+                'candidateName' => $this->candidate->name,
+                'candidateEmail' => $this->candidate->email,
+                'designationName' => $this->candidate->designationName(),
+                'departmentName' => $this->candidate->department?->name,
+                'appliedAt' => ($this->candidate->created_at ?? now())->format('M j, Y \a\t g:i A'),
+                'candidateUrl' => $this->candidate->recruitmentUrl(),
+            ]);
     }
 
     /**

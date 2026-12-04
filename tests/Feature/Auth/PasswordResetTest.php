@@ -58,3 +58,26 @@ test('password can be reset with valid token', function () {
         return true;
     });
 });
+
+test('password reset email uses branded LoopsHR layout', function () {
+    $user = User::factory()->create([
+        'name' => 'Test Admin',
+    ]);
+
+    $notification = new ResetPassword('sample-reset-token');
+    $mailMessage = $notification->toMail($user);
+
+    expect($mailMessage->subject)->toBe('Reset Password Notification');
+    expect($mailMessage->from[1])->toBe('Loops HR Team');
+
+    $html = view($mailMessage->view, $mailMessage->viewData)->render();
+
+    expect($html)
+        ->toContain('Loops Integrated')
+        ->toContain('LoopsHR Recruitment System')
+        ->toContain('Hello Test Admin,')
+        ->toContain('Reset Password')
+        ->toContain('sample-reset-token')
+        ->not->toContain('Regards, Laravel')
+        ->not->toContain('© ' . date('Y') . ' Laravel');
+});

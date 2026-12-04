@@ -41,22 +41,22 @@ class CandidateStatusChanged extends Notification implements ShouldQueue
      */
     public function toMail(object $notifiable): MailMessage
     {
-        $url = route('recruitment.designation', [
-            'department' => $this->candidate->department_id,
-            'designation' => $this->candidate->designation_id,
-            'candidate_id' => $this->candidate->id
-        ]);
-        
         $statusLabel = ucwords(str_replace('_', ' ', $this->newStatus));
+        $fromAddress = config('mail.from.address') ?: 'careers@loopsintegrated.com';
 
         return (new MailMessage)
-                    ->subject('Candidate Status Update: ' . $this->candidate->name)
-                    ->greeting('Hello ' . $notifiable->name . ',')
-                    ->line('The status of candidate **' . $this->candidate->name . '** has been updated.')
-                    ->line('**New Status:** ' . $statusLabel)
-                    ->line('**Updated By:** ' . $this->changerName)
-                    ->action('View Candidate', $url)
-                    ->line('Thank you for using our application!');
+            ->from($fromAddress, 'Loops HR Team')
+            ->subject('Candidate Status Update: ' . $this->candidate->name)
+            ->view('emails.candidate-status-changed', [
+                'recipientName' => $notifiable->name ?? 'Team',
+                'candidateName' => $this->candidate->name,
+                'designationName' => $this->candidate->designationName(),
+                'statusLabel' => $statusLabel,
+                'statusKey' => strtolower($this->newStatus),
+                'updatedBy' => $this->changerName,
+                'updatedAt' => ($this->candidate->updated_at ?? now())->format('M j, Y \a\t g:i A'),
+                'candidateUrl' => $this->candidate->recruitmentUrl(),
+            ]);
     }
 
     /**

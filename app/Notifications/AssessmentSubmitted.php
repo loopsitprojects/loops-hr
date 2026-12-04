@@ -38,15 +38,6 @@ class AssessmentSubmitted extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $candidate = $this->assessment->candidate;
-        $url = route('recruitment.designation', [
-            'department' => $candidate->department_id,
-            'designation' => $candidate->designation_id,
-            'candidate_id' => $candidate->id,
-        ]);
-
-        $designationName = $candidate->designation()->first()?->name
-            ?? (is_string($candidate->designation) ? $candidate->designation : $candidate->designation?->name);
-
         $fromAddress = config('mail.from.address') ?: 'careers@loopsintegrated.com';
 
         return (new MailMessage)
@@ -55,11 +46,11 @@ class AssessmentSubmitted extends Notification
             ->view('emails.assessment-submitted', [
                 'recipientName' => $notifiable->name ?? 'Team',
                 'candidateName' => $candidate->name,
-                'designationName' => $designationName,
+                'designationName' => $candidate->designationName(),
                 'testName' => $this->assessment->test->name ?? 'Assessment',
                 'submissionLink' => $this->assessment->submission_link,
                 'submittedAt' => ($this->assessment->updated_at ?? now())->format('M j, Y \a\t g:i A'),
-                'candidateUrl' => $url,
+                'candidateUrl' => $candidate->recruitmentUrl(),
             ]);
     }
 
