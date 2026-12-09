@@ -302,10 +302,33 @@
                        {!! $currentStage == 'all' ? 'style="background-color: #0d9488 !important; color: white !important;"' : '' !!}>
                         All Candidates
                     </a>
+                    @php
+                        $stagePillThemes = [
+                            'benched' => [
+                                'active_class' => 'shadow-lg shadow-orange-500/25 scale-105',
+                                'active_style' => 'background-color: #f97316 !important; color: white !important; border-color: #f97316 !important;',
+                                'inactive_class' => 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/30 hover:bg-orange-500/20',
+                            ],
+                            'rejected' => [
+                                'active_class' => 'shadow-lg shadow-red-500/25 scale-105',
+                                'active_style' => 'background-color: #ef4444 !important; color: white !important; border-color: #ef4444 !important;',
+                                'inactive_class' => 'bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/20',
+                            ],
+                        ];
+                        $defaultStagePillTheme = [
+                            'active_class' => 'shadow-lg shadow-teal-500/20 scale-105',
+                            'active_style' => 'background-color: #0d9488 !important; color: white !important;',
+                            'inactive_class' => 'bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500 border border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50',
+                        ];
+                    @endphp
                     @foreach($stages as $key => $label)
+                        @php
+                            $theme = $stagePillThemes[$key] ?? $defaultStagePillTheme;
+                            $isActiveStage = $currentStage == $key;
+                        @endphp
                         <a href="{{ request()->fullUrlWithQuery(['stage' => $key, 'page' => null]) }}" 
-                           class="h-8 px-4 flex items-center justify-center rounded-full text-[9px] whitespace-nowrap text-center leading-3 font-black uppercase tracking-[0.1em] transition-all duration-300 {{ $currentStage == $key ? 'shadow-lg shadow-teal-500/20 scale-105' : 'bg-white dark:bg-slate-900 text-slate-400 dark:text-slate-500 border border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50' }}"
-                           {!! $currentStage == $key ? 'style="background-color: #0d9488 !important; color: white !important;"' : '' !!}>
+                           class="h-8 px-4 flex items-center justify-center rounded-full text-[9px] whitespace-nowrap text-center leading-3 font-black uppercase tracking-[0.1em] transition-all duration-300 {{ $isActiveStage ? $theme['active_class'] : $theme['inactive_class'] }}"
+                           {!! $isActiveStage ? 'style="' . $theme['active_style'] . '"' : '' !!}>
                             {{ $label }}
                         </a>
                     @endforeach
