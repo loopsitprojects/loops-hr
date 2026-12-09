@@ -347,7 +347,8 @@ class RecruitmentTest extends TestCase
         $viewRes = $this->actingAs($admin)->get(route('recruitment.designation', [$dept->id, $desig->id]));
         $viewRes->assertStatus(200)
             ->assertSee('data-unread="1"', false)
-            ->assertSee('bg-emerald-500', false);
+            ->assertSee('bg-emerald-500', false)
+            ->assertSee("markCvAsRead({$candidate->id})", false);
 
         // Unauthorized department HOD is blocked
         $this->actingAs($hodOtherDept)
@@ -369,6 +370,16 @@ class RecruitmentTest extends TestCase
             ->assertJson(['success' => true, 'is_cv_unread' => true]);
 
         $this->assertTrue($candidate->fresh()->is_cv_unread);
+
+        // Clicking CV sends explicit is_cv_unread=false to turn off the green dot
+        $this->actingAs($admin)
+            ->patchJson(route('recruitment.candidate.toggleCvUnread', $candidate), [
+                'is_cv_unread' => false,
+            ])
+            ->assertStatus(200)
+            ->assertJson(['success' => true, 'is_cv_unread' => false]);
+
+        $this->assertFalse($candidate->fresh()->is_cv_unread);
     }
 }
 

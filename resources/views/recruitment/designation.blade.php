@@ -353,6 +353,7 @@
                                     <td class="py-3 pl-3 align-middle border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
                                         <div class="flex items-center gap-2">
                                             <button type="button"
+                                                id="cv-unread-btn-{{ $candidate->id }}"
                                                 onclick="toggleCvUnread(this, {{ $candidate->id }})"
                                                 data-unread="{{ $candidate->is_cv_unread ? '1' : '0' }}"
                                                 class="cv-unread-dot group/dot flex items-center justify-center w-4 h-4 rounded-full focus:outline-none transition-all cursor-pointer shrink-0"
@@ -622,7 +623,12 @@
 
                                     {{-- CV Column (Visible to all) --}}
                                     <td class="py-3 align-middle border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 text-center">
-                                        <a href="{{ rtrim(config('filesystems.disks.ftp_cvs.url'), '/') }}/{{ implode('/', array_map('rawurlencode', explode('/', ltrim($candidate->cv_path, '/')))) }}" target="_blank" class="inline-flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-brand-teal transition-colors" title="View CV">
+                                        <a href="{{ rtrim(config('filesystems.disks.ftp_cvs.url'), '/') }}/{{ implode('/', array_map('rawurlencode', explode('/', ltrim($candidate->cv_path, '/')))) }}"
+                                           target="_blank"
+                                           onclick="markCvAsRead({{ $candidate->id }})"
+                                           onauxclick="if (event.button === 1) markCvAsRead({{ $candidate->id }})"
+                                           class="inline-flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-brand-teal transition-colors"
+                                           title="View CV">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                                             </svg>
@@ -1193,40 +1199,67 @@
             });
         });
 
-        function toggleCvUnread(button, candidateId) {
+        function applyCvUnreadUi(button, isUnread) {
+            if (!button) return;
             const dot = button.querySelector('.cv-dot-circle');
+            button.dataset.unread = isUnread ? '1' : '0';
+            button.title = isUnread
+                ? 'Unread CV (click to mark as read)'
+                : 'CV read (click to mark as unread)';
+            if (dot) {
+                dot.className = isUnread
+                    ? 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)] scale-100'
+                    : 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all border border-slate-300 dark:border-slate-600 bg-transparent opacity-35 group-hover/dot:opacity-100 group-hover/dot:border-emerald-400 scale-90';
+            }
+        }
+
+        function setCvUnreadState(button, candidateId, explicitState = null) {
+            if (!button) return;
             button.style.opacity = '0.5';
 
-            fetch(`/recruitment/candidate/${candidateId}/toggle-cv-unread`, {
+            const options = {
                 method: 'PATCH',
+                keepalive: true,
                 headers: {
                     'Content-Type': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                     'Accept': 'application/json'
                 }
-            })
+            };
+
+            if (explicitState !== null) {
+                options.body = JSON.stringify({ is_cv_unread: explicitState });
+            }
+
+            fetch(`/recruitment/candidate/${candidateId}/toggle-cv-unread`, options)
             .then(response => response.json())
             .then(data => {
                 button.style.opacity = '1';
                 if (data.success) {
-                    const isUnread = Boolean(data.is_cv_unread);
-                    button.dataset.unread = isUnread ? '1' : '0';
-                    button.title = isUnread
-                        ? 'Unread CV (click to mark as read)'
-                        : 'CV read (click to mark as unread)';
-                    if (dot) {
-                        dot.className = isUnread
-                            ? 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)] scale-100'
-                            : 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all border border-slate-300 dark:border-slate-600 bg-transparent opacity-35 group-hover/dot:opacity-100 group-hover/dot:border-emerald-400 scale-90';
-                    }
-                } else {
+                    applyCvUnreadUi(button, Boolean(data.is_cv_unread));
+                } else if (explicitState === null) {
                     alert('Error: ' + (data.error || data.message || 'Failed to update CV read state'));
                 }
             })
             .catch(() => {
                 button.style.opacity = '1';
-                alert('Failed to update CV read state. Please try again.');
+                if (explicitState === null) {
+                    alert('Failed to update CV read state. Please try again.');
+                }
             });
+        }
+
+        function toggleCvUnread(button, candidateId) {
+            setCvUnreadState(button, candidateId, null);
+        }
+
+        function markCvAsRead(candidateId) {
+            const button = document.getElementById(`cv-unread-btn-${candidateId}`);
+            if (!button || button.dataset.unread !== '1') {
+                return;
+            }
+            applyCvUnreadUi(button, false);
+            setCvUnreadState(button, candidateId, false);
         }
 
         // Bulk Selection Logic
