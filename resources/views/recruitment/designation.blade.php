@@ -317,8 +317,11 @@
                     <table class="w-full min-w-[1100px] border-separate border-spacing-y-2">
                         <thead>
                             <tr class="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 dark:text-slate-300">
-                                <th class="pb-3 pl-4 w-[38px] min-w-[38px]">
-                                    <input type="checkbox" id="select-all" class="rounded border-slate-300 text-brand-navy focus:ring-brand-navy dark:border-slate-700 dark:bg-slate-900 dark:checked:bg-brand-navy">
+                                <th class="pb-3 pl-3 w-[58px] min-w-[58px]">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-4 h-4 inline-block shrink-0" aria-hidden="true"></span>
+                                        <input type="checkbox" id="select-all" class="rounded border-slate-300 text-brand-navy focus:ring-brand-navy dark:border-slate-700 dark:bg-slate-900 dark:checked:bg-brand-navy">
+                                    </div>
                                 </th>
                                 <th class="pb-3 text-left w-[180px] min-w-[150px] max-w-[220px]">Name</th>
                                 <th class="pb-3 text-left w-[175px] min-w-[150px]">Email</th>
@@ -347,8 +350,18 @@
                         <tbody>
                             @forelse($candidates as $candidate)
                                 <tr class="group hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                                    <td class="py-3 pl-4 align-middle border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-                                        <input type="checkbox" name="selected_candidates[]" value="{{ $candidate->id }}" class="candidate-checkbox rounded border-slate-300 text-brand-navy focus:ring-brand-navy dark:border-slate-700 dark:bg-slate-900 dark:checked:bg-brand-navy">
+                                    <td class="py-3 pl-3 align-middle border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+                                        <div class="flex items-center gap-2">
+                                            <button type="button"
+                                                onclick="toggleCvUnread(this, {{ $candidate->id }})"
+                                                data-unread="{{ $candidate->is_cv_unread ? '1' : '0' }}"
+                                                class="cv-unread-dot group/dot flex items-center justify-center w-4 h-4 rounded-full focus:outline-none transition-all cursor-pointer shrink-0"
+                                                title="{{ $candidate->is_cv_unread ? 'Unread CV (click to mark as read)' : 'CV read (click to mark as unread)' }}"
+                                                aria-label="Toggle unread CV indicator">
+                                                <span class="cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all {{ $candidate->is_cv_unread ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)] scale-100' : 'border border-slate-300 dark:border-slate-600 bg-transparent opacity-35 group-hover/dot:opacity-100 group-hover/dot:border-emerald-400 scale-90' }}"></span>
+                                            </button>
+                                            <input type="checkbox" name="selected_candidates[]" value="{{ $candidate->id }}" class="candidate-checkbox rounded border-slate-300 text-brand-navy focus:ring-brand-navy dark:border-slate-700 dark:bg-slate-900 dark:checked:bg-brand-navy">
+                                        </div>
                                     </td>
                                     <td class="py-3 align-middle border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
                                          <div class="text-sm font-bold text-brand-navy dark:text-white cursor-text focus:outline-none focus:ring-2 focus:ring-brand-teal/20 rounded-lg px-2 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-all editable-text leading-snug line-clamp-2"
@@ -428,27 +441,40 @@
                                         </div>
                                     </td>
                                     <td class="py-3 px-1 align-middle border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 text-center">
-                                        <div class="relative inline-flex items-center justify-center w-full min-w-[125px]">
-                                            <select data-candidate-id="{{ $candidate->id }}"
-                                                data-field="stage"
-                                                class="editable-field block w-full bg-slate-100/80 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-teal/20 transition-all text-center pr-6 disabled:cursor-not-allowed disabled:opacity-70"
-                                                style="appearance: none !important; -webkit-appearance: none !important; background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22/%3E%3C/svg%3E'); background-repeat: no-repeat; background-position: right 6px center; background-size: 0.45rem auto;"
-                                                {{ (auth()->user()->isAdmin() || auth()->user()->isHR() || auth()->user()->isHOD() || auth()->user()->isManagers() || auth()->user()->isManager()) ? '' : 'disabled' }}>
-                                                @if(auth()->user()->isAdmin() || auth()->user()->isHR() || auth()->user()->isManager() || auth()->user()->isHOD())
-                                                    {{-- Admin, HR, Operations Manager, and HOD see all options --}}
-                                                    @foreach($stages as $stageKey => $stageLabel)
-                                                        <option value="{{ $stageKey }}" {{ $candidate->stage == $stageKey ? 'selected' : '' }}>{{ $stageLabel }}</option>
-                                                    @endforeach
-                                                @else
-                                                    {{-- HOD and Managers see limited options --}}
-                                                    @if(!in_array($candidate->stage, ['1st_interview', '2nd_interview', 'rejected']))
-                                                        <option value="{{ $candidate->stage }}" selected>{{ $stages[$candidate->stage] ?? str_replace('_', ' ', $candidate->stage) }}</option>
+                                        <div class="flex flex-col items-center gap-1">
+                                            <div class="relative inline-flex items-center justify-center w-full min-w-[125px]">
+                                                <select data-candidate-id="{{ $candidate->id }}"
+                                                    data-field="stage"
+                                                    class="editable-field block w-full bg-slate-100/80 hover:bg-slate-200/80 dark:bg-slate-800/80 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-teal/20 transition-all text-center pr-6 disabled:cursor-not-allowed disabled:opacity-70"
+                                                    style="appearance: none !important; -webkit-appearance: none !important; background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22/%3E%3C/svg%3E'); background-repeat: no-repeat; background-position: right 6px center; background-size: 0.45rem auto;"
+                                                    {{ (auth()->user()->isAdmin() || auth()->user()->isHR() || auth()->user()->isHOD() || auth()->user()->isManagers() || auth()->user()->isManager()) ? '' : 'disabled' }}>
+                                                    @if(auth()->user()->isAdmin() || auth()->user()->isHR() || auth()->user()->isManager() || auth()->user()->isHOD())
+                                                        {{-- Admin, HR, Operations Manager, and HOD see all options --}}
+                                                        @foreach($stages as $stageKey => $stageLabel)
+                                                            <option value="{{ $stageKey }}" {{ $candidate->stage == $stageKey ? 'selected' : '' }}>{{ $stageLabel }}</option>
+                                                        @endforeach
+                                                    @else
+                                                        {{-- HOD and Managers see limited options --}}
+                                                        @if(!in_array($candidate->stage, ['1st_interview', '2nd_interview', 'benched', 'rejected']))
+                                                            <option value="{{ $candidate->stage }}" selected>{{ $stages[$candidate->stage] ?? str_replace('_', ' ', $candidate->stage) }}</option>
+                                                        @endif
+                                                        <option value="1st_interview" {{ $candidate->stage == '1st_interview' ? 'selected' : '' }}>1st Interview</option>
+                                                        <option value="2nd_interview" {{ $candidate->stage == '2nd_interview' ? 'selected' : '' }}>2nd Interview</option>
+                                                        <option value="benched" {{ $candidate->stage == 'benched' ? 'selected' : '' }}>Benched</option>
+                                                        <option value="rejected" {{ $candidate->stage == 'rejected' ? 'selected' : '' }}>Rejected</option>
                                                     @endif
-                                                    <option value="1st_interview" {{ $candidate->stage == '1st_interview' ? 'selected' : '' }}>1st Interview</option>
-                                                    <option value="2nd_interview" {{ $candidate->stage == '2nd_interview' ? 'selected' : '' }}>2nd Interview</option>
-                                                    <option value="rejected" {{ $candidate->stage == 'rejected' ? 'selected' : '' }}>Rejected</option>
-                                                @endif
-                                            </select>
+                                                </select>
+                                            </div>
+                                            @php
+                                                $prevStageLabel = $candidate->previous_stage
+                                                    ? ($stages[$candidate->previous_stage] ?? ucwords(str_replace('_', ' ', $candidate->previous_stage)))
+                                                    : null;
+                                            @endphp
+                                            <div id="previous-stage-badge-{{ $candidate->id }}"
+                                                 class="{{ ($candidate->stage === 'benched' && $prevStageLabel) ? 'inline-flex' : 'hidden' }} items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                                                 title="Previous stage before being benched">
+                                                <span>Prev: {{ $prevStageLabel }}</span>
+                                            </div>
                                         </div>
                                     </td>
                                     <td class="py-3 align-middle border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 text-center">
@@ -464,6 +490,9 @@
                                                     <span class="text-[8px] uppercase tracking-wide font-bold text-slate-400">Closed</span>
                                                     <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">{{ $candidate->created_at->diffForHumans($candidate->finalized_at, true) }}</span>
                                                 @endif
+                                            @elseif($candidate->stage === 'benched')
+                                                <span class="text-[8px] uppercase tracking-wide font-bold text-amber-500">Benched</span>
+                                                <span class="text-[10px] font-bold text-amber-600 dark:text-amber-400">{{ $candidate->created_at->diffForHumans(null, true) }}</span>
                                             @else
                                                 <span class="text-[8px] uppercase tracking-wide font-bold text-slate-400">Active</span>
                                                 <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">{{ $candidate->created_at->diffForHumans(null, true) }}</span>
@@ -1106,6 +1135,49 @@
                             const pipelineCell = document.getElementById(`pipeline-cell-${candidateId}`);
                             if (pipelineCell) pipelineCell.innerHTML = data.pipeline_html;
                         }
+                        if (fieldName === 'stage') {
+                            const prevBadge = document.getElementById(`previous-stage-badge-${candidateId}`);
+                            if (prevBadge) {
+                                if (value === 'benched' && data.previous_stage_label) {
+                                    prevBadge.innerHTML = `<span>Prev: ${data.previous_stage_label}</span>`;
+                                    prevBadge.classList.remove('hidden');
+                                    prevBadge.classList.add('inline-flex');
+                                } else {
+                                    prevBadge.classList.add('hidden');
+                                    prevBadge.classList.remove('inline-flex');
+                                }
+                            }
+
+                            const currentStage = @json($currentStage);
+                            const isIsolatedOrArchived = @json($showArchived || request()->has('candidate_id'));
+                            const shouldRemoveFromCurrentView = !isIsolatedOrArchived && (
+                                (currentStage === 'all' && value === 'benched') ||
+                                (currentStage !== 'all' && value !== currentStage)
+                            );
+
+                            if (shouldRemoveFromCurrentView) {
+                                const row = this.closest('tr');
+                                const tbody = row?.closest('tbody');
+                                const colCount = row?.closest('table')?.querySelectorAll('thead th').length || 16;
+                                if (row) {
+                                    const cb = row.querySelector('.candidate-checkbox');
+                                    if (cb && cb.checked) {
+                                        cb.checked = false;
+                                        if (typeof updateBulkActions === 'function') updateBulkActions();
+                                    }
+                                    setTimeout(() => {
+                                        row.style.transition = 'opacity 250ms ease';
+                                        row.style.opacity = '0';
+                                        setTimeout(() => {
+                                            row.remove();
+                                            if (tbody && tbody.querySelectorAll('tr').length === 0) {
+                                                tbody.innerHTML = `<tr><td colspan="${colCount}" class="py-12 text-center text-xs font-bold text-slate-400 uppercase tracking-widest italic">No candidates found for this designation.</td></tr>`;
+                                            }
+                                        }, 250);
+                                    }, 300);
+                                }
+                            }
+                        }
                     } else {
                         const errorMsg = data.error || data.message || 'Failed to update';
                         alert('Error: ' + errorMsg);
@@ -1120,6 +1192,42 @@
                 });
             });
         });
+
+        function toggleCvUnread(button, candidateId) {
+            const dot = button.querySelector('.cv-dot-circle');
+            button.style.opacity = '0.5';
+
+            fetch(`/recruitment/candidate/${candidateId}/toggle-cv-unread`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                button.style.opacity = '1';
+                if (data.success) {
+                    const isUnread = Boolean(data.is_cv_unread);
+                    button.dataset.unread = isUnread ? '1' : '0';
+                    button.title = isUnread
+                        ? 'Unread CV (click to mark as read)'
+                        : 'CV read (click to mark as unread)';
+                    if (dot) {
+                        dot.className = isUnread
+                            ? 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)] scale-100'
+                            : 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all border border-slate-300 dark:border-slate-600 bg-transparent opacity-35 group-hover/dot:opacity-100 group-hover/dot:border-emerald-400 scale-90';
+                    }
+                } else {
+                    alert('Error: ' + (data.error || data.message || 'Failed to update CV read state'));
+                }
+            })
+            .catch(() => {
+                button.style.opacity = '1';
+                alert('Failed to update CV read state. Please try again.');
+            });
+        }
 
         // Bulk Selection Logic
         const selectAll = document.getElementById('select-all');

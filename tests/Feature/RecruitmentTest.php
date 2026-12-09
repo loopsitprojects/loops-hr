@@ -244,5 +244,131 @@ class RecruitmentTest extends TestCase
             $this->assertEquals($stage, $candidate->fresh()->stage);
         }
     }
+
+    public function test_candidate_can_be_benched_and_tracks_previous_stage()
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_HR_ADMIN]);
+        $dept = Department::create(['name' => 'Engineering']);
+        $desig = Designation::create(['name' => 'Backend Dev', 'department_id' => $dept->id]);
+
+        $candidate = \App\Models\Candidate::create([
+            'name' => 'Benched Candidate',
+            'email' => 'benched@example.com',
+            'cv_path' => 'cvs/benched.pdf',
+            'department_id' => $dept->id,
+            'designation_id' => $desig->id,
+            'stage' => '1st_interview',
+            'rating' => 4.5,
+        ]);
+
+        // Move to benched
+        $res = $this->actingAs($admin)->patch(route('recruitment.updateCandidate', $candidate), [
+            'field' => 'stage',
+            'value' => 'benched',
+        ]);
+
+        $res->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'value' => 'benched',
+                'previous_stage' => '1st_interview',
+                'previous_stage_label' => '1st Interview',
+            ]);
+
+        $candidate->refresh();
+        $this->assertEquals('benched', $candidate->stage);
+        $this->assertEquals('1st_interview', $candidate->previous_stage);
+        $this->assertNull($candidate->finalized_at);
+
+        // Sending benched again should not overwrite previous_stage with 'benched'
+        $this->actingAs($admin)->patch(route('recruitment.updateCandidate', $candidate), [
+            'field' => 'stage',
+            'value' => 'benched',
+        ])->assertStatus(200);
+        $this->assertEquals('1st_interview', $candidate->fresh()->previous_stage);
+
+        // All Candidates view should NOT show benched candidates
+        $allView = $this->actingAs($admin)->get(route('recruitment.designation', [
+            'department' => $dept->id,
+            'designation' => $desig->id,
+        ]));
+        $allView->assertStatus(200)
+            ->assertDontSee('Benched Candidate');
+
+        // Benched section shows the candidate and their previous stage
+        $benchedView = $this->actingAs($admin)->get(route('recruitment.designation', [
+            'department' => $dept->id,
+            'designation' => $desig->id,
+            'stage' => 'benched',
+        ]));
+        $benchedView->assertStatus(200)
+            ->assertSee('Benched Candidate')
+            ->assertSee('Prev: 1st Interview');
+
+        // Moving out of benched clears previous_stage
+        $this->actingAs($admin)->patch(route('recruitment.updateCandidate', $candidate), [
+            'field' => 'stage',
+            'value' => '2nd_interview',
+        ])->assertStatus(200);
+
+        $candidate->refresh();
+        $this->assertEquals('2nd_interview', $candidate->stage);
+        $this->assertNull($candidate->previous_stage);
+    }
+
+    public function test_candidate_cv_unread_dot_can_be_toggled_manually()
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_HR_ADMIN]);
+        $dept = Department::create(['name' => 'Design']);
+        $otherDept = Department::create(['name' => 'Finance']);
+        $desig = Designation::create(['name' => 'UI Designer', 'department_id' => $dept->id]);
+
+        $hodSameDept = User::factory()->create([
+            'role' => User::ROLE_HOD,
+            'department_id' => $dept->id,
+        ]);
+        $hodOtherDept = User::factory()->create([
+            'role' => User::ROLE_HOD,
+            'department_id' => $otherDept->id,
+        ]);
+
+        $candidate = \App\Models\Candidate::create([
+            'name' => 'Unread CV Candidate',
+            'email' => 'unread@example.com',
+            'cv_path' => 'cvs/unread.pdf',
+            'department_id' => $dept->id,
+            'designation_id' => $desig->id,
+            'stage' => 'default',
+        ]);
+
+        // New candidates default to unread CV (green dot enabled)
+        $this->assertTrue($candidate->is_cv_unread);
+
+        $viewRes = $this->actingAs($admin)->get(route('recruitment.designation', [$dept->id, $desig->id]));
+        $viewRes->assertStatus(200)
+            ->assertSee('data-unread="1"', false)
+            ->assertSee('bg-emerald-500', false);
+
+        // Unauthorized department HOD is blocked
+        $this->actingAs($hodOtherDept)
+            ->patchJson(route('recruitment.candidate.toggleCvUnread', $candidate))
+            ->assertStatus(403);
+
+        // Same-department HOD can manually disable green dot
+        $this->actingAs($hodSameDept)
+            ->patchJson(route('recruitment.candidate.toggleCvUnread', $candidate))
+            ->assertStatus(200)
+            ->assertJson(['success' => true, 'is_cv_unread' => false]);
+
+        $this->assertFalse($candidate->fresh()->is_cv_unread);
+
+        // Admin can manually re-enable green dot
+        $this->actingAs($admin)
+            ->patchJson(route('recruitment.candidate.toggleCvUnread', $candidate))
+            ->assertStatus(200)
+            ->assertJson(['success' => true, 'is_cv_unread' => true]);
+
+        $this->assertTrue($candidate->fresh()->is_cv_unread);
+    }
 }
 

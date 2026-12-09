@@ -140,8 +140,10 @@ class RecruitmentController extends Controller
         $query = Candidate::where('designation_id', $designation->id)
             ->where('is_archived', $showArchived);
 
-        if ($currentStage != 'all') {
+        if ($currentStage !== 'all') {
             $query->where('stage', $currentStage);
+        } elseif (!$showArchived && !request()->has('candidate_id')) {
+            $query->where('stage', '!=', Candidate::STAGE_BENCHED);
         }
 
         if (!empty($search)) {
@@ -187,18 +189,7 @@ class RecruitmentController extends Controller
 
         $candidates = $query->with(['assessments', 'interviews', 'feedbacks'])->latest()->paginate(10)->withQueryString();
         
-        $stages = [
-            'default' => 'Default',
-            'shortlisted' => 'Shortlisted',
-            'test_sent' => 'Test Sent',
-            'test_received' => 'Test Received',
-            '1st_interview' => '1st Interview',
-            '2nd_interview' => '2nd Interview',
-            'offer_sent' => 'Offer Sent',
-            'offer_accepted' => 'Offer Accepted',
-            'joined' => 'Joined',
-            'rejected' => 'Rejected',
-        ];
+        $stages = Candidate::stageLabels();
 
         $hods = User::whereIn('role', [
             User::ROLE_HOD, 
@@ -490,11 +481,11 @@ class RecruitmentController extends Controller
 
              // If editing stage, restrict to specific values (Operations Manager and HOD have no stage restrictions)
              if ($request->field === 'stage' && !$user->isManager() && !$user->isHOD()) {
-                 $allowedStages = ['shortlisted', '1st_interview', '2nd_interview', 'rejected'];
+                 $allowedStages = ['shortlisted', '1st_interview', '2nd_interview', 'benched', 'rejected'];
                  $normalizedValue = strtolower(str_replace(' ', '_', trim($request->value)));
                  
                  if (!in_array($normalizedValue, $allowedStages)) {
-                     return response()->json(['error' => 'You can only set stage to: Shortlisted, 1st Interview, 2nd Interview, or Rejected'], 403);
+                     return response()->json(['error' => 'You can only set stage to: Shortlisted, 1st Interview, 2nd Interview, Benched, or Rejected'], 403);
                  }
              }
         }
@@ -523,7 +514,7 @@ class RecruitmentController extends Controller
         if ($field === 'stage') {
             $value = strtolower(str_replace(' ', '_', trim($value)));
             
-            $validStages = ['default', 'shortlisted', 'test_sent', 'test_received', '1st_interview', '2nd_interview', 'offer_sent', 'offer_accepted', 'joined', 'rejected'];
+            $validStages = array_keys(Candidate::stageLabels());
             if (!in_array($value, $validStages)) {
                 return response()->json(['error' => 'Invalid stage value'], 422);
             }
@@ -541,6 +532,15 @@ class RecruitmentController extends Controller
                 return response()->json([
                     'error' => "A candidate rating is required before changing stage to {$targetLabel}."
                 ], 422);
+            }
+
+            // Preserve previous stage when moving into Benched; clear when moving out
+            if ($value === Candidate::STAGE_BENCHED) {
+                if ($candidate->stage !== Candidate::STAGE_BENCHED) {
+                    $candidate->previous_stage = $candidate->stage ?: 'default';
+                }
+            } else {
+                $candidate->previous_stage = null;
             }
 
             // Time-to-Hire Logic
@@ -572,22 +572,59 @@ class RecruitmentController extends Controller
         if ($candidate->finalized_at) {
             $diff = $candidate->created_at->diffForHumans($candidate->finalized_at, true);
             if (in_array($candidate->stage, ['joined', 'offer_accepted'])) {
-                $pipelineHtml = '<span class="text-[9px] uppercase tracking-wider font-bold text-brand-teal mb-0.5">Hired in</span><span class="text-xs font-bold text-slate-700 dark:text-white">' . $diff . '</span>';
+                $pipelineHtml = '<span class="text-[8px] uppercase tracking-wide font-bold text-brand-teal">Hired</span><span class="text-[10px] font-bold text-slate-700 dark:text-white">' . $diff . '</span>';
             } elseif ($candidate->stage == 'rejected') {
-                $pipelineHtml = '<span class="text-[9px] uppercase tracking-wider font-bold text-red-500 mb-0.5">Rejected after</span><span class="text-xs font-bold text-red-700 dark:text-red-400">' . $diff . '</span>';
+                $pipelineHtml = '<span class="text-[8px] uppercase tracking-wide font-bold text-red-500">Rejected</span><span class="text-[10px] font-bold text-red-700 dark:text-red-400">' . $diff . '</span>';
             } else {
-                $pipelineHtml = '<span class="text-[9px] uppercase tracking-wider font-bold text-slate-400 mb-0.5">Closed in</span><span class="text-xs font-bold text-slate-500 dark:text-slate-400">' . $diff . '</span>';
+                $pipelineHtml = '<span class="text-[8px] uppercase tracking-wide font-bold text-slate-400">Closed</span><span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">' . $diff . '</span>';
             }
+        } elseif ($candidate->stage === Candidate::STAGE_BENCHED) {
+            $diff = $candidate->created_at->diffForHumans(null, true);
+            $pipelineHtml = '<span class="text-[8px] uppercase tracking-wide font-bold text-amber-500">Benched</span><span class="text-[10px] font-bold text-amber-600 dark:text-amber-400">' . $diff . '</span>';
         } else {
             $diff = $candidate->created_at->diffForHumans(null, true);
-            $pipelineHtml = '<span class="text-[9px] uppercase tracking-wider font-bold text-slate-400 mb-0.5">Active</span><span class="text-xs font-bold text-slate-500 dark:text-slate-400">' . $diff . '</span>';
+            $pipelineHtml = '<span class="text-[8px] uppercase tracking-wide font-bold text-slate-400">Active</span><span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">' . $diff . '</span>';
         }
+
+        $stageLabels = Candidate::stageLabels();
+        $previousStageLabel = $candidate->previous_stage
+            ? ($stageLabels[$candidate->previous_stage] ?? ucwords(str_replace('_', ' ', $candidate->previous_stage)))
+            : null;
 
         return response()->json([
             'success' => true,
             'message' => ucfirst(str_replace('_', ' ', $field)) . ' updated successfully',
             'value' => $value,
+            'previous_stage' => $candidate->previous_stage,
+            'previous_stage_label' => $previousStageLabel,
             'pipeline_html' => $pipelineHtml
+        ]);
+    }
+
+    /**
+     * Manually toggle the unread CV indicator dot for a candidate.
+     */
+    public function toggleCvUnread(Request $request, Candidate $candidate)
+    {
+        $user = auth()->user();
+
+        if (!$user->isAdmin() && !$user->isHR() && !$user->isHOD() && !$user->isManagers() && !$user->isManager()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        if (($user->isHOD() || $user->isManagers()) && $candidate->department_id != $user->department_id) {
+            return response()->json(['error' => 'Unauthorized: Candidate not in your department'], 403);
+        }
+
+        $nextState = $request->has('is_cv_unread')
+            ? $request->boolean('is_cv_unread')
+            : !$candidate->is_cv_unread;
+
+        $candidate->update(['is_cv_unread' => $nextState]);
+
+        return response()->json([
+            'success' => true,
+            'is_cv_unread' => (bool) $candidate->is_cv_unread,
         ]);
     }
 
@@ -646,6 +683,7 @@ class RecruitmentController extends Controller
             'department_id' => $targetDesignation->department_id,
             'designation' => $targetDesignation->name,
             'stage' => 'default',
+            'previous_stage' => null,
             'finalized_at' => null,
         ]);
 
@@ -709,6 +747,7 @@ class RecruitmentController extends Controller
                 'department_id' => $targetDesignation->department_id,
                 'designation' => $targetDesignation->name,
                 'stage' => 'default',
+                'previous_stage' => null,
                 'finalized_at' => null,
             ]);
 
@@ -1188,7 +1227,8 @@ class RecruitmentController extends Controller
         // Update Candidate Status
         $candidate->update([
             'status' => 'Assessment Sent',
-            'stage' => 'test_sent'
+            'stage' => 'test_sent',
+            'previous_stage' => null,
         ]);
 
         return response()->json([
@@ -1212,6 +1252,7 @@ class RecruitmentController extends Controller
         $candidate->update([
             'status' => 'Rejected',
             'stage' => 'rejected',
+            'previous_stage' => null,
             'finalized_at' => now()
         ]);
 

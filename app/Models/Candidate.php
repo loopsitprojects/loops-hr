@@ -13,6 +13,7 @@ class Candidate extends Model
     const STAGE_OFFER_ACCEPTED = 'offer_accepted';
     const STAGE_HIRED = 'hired';
     const STAGE_REJECTED = 'rejected';
+    const STAGE_BENCHED = 'benched';
 
     protected $fillable = [
         'name',
@@ -22,9 +23,11 @@ class Candidate extends Model
         'designation_id',
         'department_id',
         'cv_path',
+        'is_cv_unread',
         'parsed_content',
         'status',
         'stage',
+        'previous_stage',
         'hod_comment',
         'is_archived',
         'finalized_at',
@@ -33,9 +36,14 @@ class Candidate extends Model
         'portfolio'
     ];
 
+    protected $attributes = [
+        'is_cv_unread' => true,
+    ];
+
     protected $casts = [
         'finalized_at' => 'datetime',
         'is_archived' => 'boolean',
+        'is_cv_unread' => 'boolean',
         'rating' => 'float',
     ];
 
@@ -115,6 +123,28 @@ class Candidate extends Model
     public function getFirstNameAttribute()
     {
         return explode(' ', trim($this->name))[0];
+    }
+
+    /**
+     * Canonical ordered map of stage keys to display labels.
+     *
+     * @return array<string, string>
+     */
+    public static function stageLabels(): array
+    {
+        return [
+            'default' => 'Default',
+            'shortlisted' => 'Shortlisted',
+            'test_sent' => 'Test Sent',
+            'test_received' => 'Test Received',
+            '1st_interview' => '1st Interview',
+            '2nd_interview' => '2nd Interview',
+            'offer_sent' => 'Offer Sent',
+            'offer_accepted' => 'Offer Accepted',
+            'joined' => 'Joined',
+            'benched' => 'Benched',
+            'rejected' => 'Rejected',
+        ];
     }
 
     /**

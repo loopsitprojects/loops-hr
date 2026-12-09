@@ -39,6 +39,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/recruitment', [App\Http\Controllers\RecruitmentController::class, 'store'])->name('recruitment.store');
     Route::post('/recruitment/bulk', [App\Http\Controllers\RecruitmentController::class, 'bulkStore'])->name('recruitment.bulkStore');
     Route::patch('/recruitment/candidate/{candidate}', [\App\Http\Controllers\RecruitmentController::class, 'updateCandidate'])->name('recruitment.updateCandidate');
+    Route::patch('/recruitment/candidate/{candidate}/toggle-cv-unread', [\App\Http\Controllers\RecruitmentController::class, 'toggleCvUnread'])->name('recruitment.candidate.toggleCvUnread');
     Route::get('/recruitment/candidate/{candidate}/feedbacks', [\App\Http\Controllers\RecruitmentController::class, 'getFeedbacks'])->name('recruitment.getFeedbacks');
     Route::post('/recruitment/candidate/{candidate}/feedbacks', [\App\Http\Controllers\RecruitmentController::class, 'storeFeedback'])->name('recruitment.storeFeedback');
     Route::patch('/recruitment/feedbacks/{feedback}', [\App\Http\Controllers\RecruitmentController::class, 'updateFeedback'])->name('recruitment.updateFeedback');
