@@ -620,7 +620,9 @@
                                             <div class="flex items-center justify-center gap-2">
                                                 @if($submission)
                                                     @if($submission->file_path)
-                                                        <a href="{{ Storage::url($submission->file_path) }}" target="_blank" 
+                                                        <a href="{{ Storage::url($submission->file_path) }}" target="_blank"
+                                                        onclick="markCvAsRead({{ $candidate->id }})"
+                                                        onauxclick="if (event.button === 1) markCvAsRead({{ $candidate->id }})"
                                                         class="text-blue-400 hover:text-blue-500 transition-colors" 
                                                         title="Download Task File">
                                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -629,7 +631,9 @@
                                                         </a>
                                                     @endif
                                                     @if($submission->submission_link)
-                                                        <a href="{{ $submission->submission_link }}" target="_blank" 
+                                                        <a href="{{ $submission->submission_link }}" target="_blank"
+                                                        onclick="markCvAsRead({{ $candidate->id }})"
+                                                        onauxclick="if (event.button === 1) markCvAsRead({{ $candidate->id }})"
                                                         class="text-brand-teal hover:opacity-80 transition-colors" 
                                                         title="View Submission Link">
                                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1175,6 +1179,9 @@
                             if (pipelineCell) pipelineCell.innerHTML = data.pipeline_html;
                         }
                         if (fieldName === 'stage') {
+                            if (typeof data.is_cv_unread !== 'undefined') {
+                                applyCvUnreadUi(document.getElementById(`cv-unread-btn-${candidateId}`), Boolean(data.is_cv_unread));
+                            }
                             const prevBadge = document.getElementById(`previous-stage-badge-${candidateId}`);
                             if (prevBadge) {
                                 if (value === 'benched' && data.previous_stage_label) {

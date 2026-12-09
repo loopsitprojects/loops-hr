@@ -129,6 +129,7 @@ class AssessmentTest extends TestCase
         $this->assertEquals($validUrl, $assessment->submission_link);
         $this->assertEquals('test_received', $assessment->candidate->stage);
         $this->assertEquals('Assessment Submitted', $assessment->candidate->status);
+        $this->assertTrue($assessment->candidate->is_cv_unread);
     }
 
     public function test_assessment_submission_accepts_and_normalizes_schemeless_google_drive_link()
@@ -161,6 +162,22 @@ class AssessmentTest extends TestCase
         $response->assertSessionHas('success');
         $assessment->refresh();
         $this->assertEquals($docsUrl, $assessment->submission_link);
+    }
+
+    public function test_assessment_submission_reenables_green_dot_when_previously_read()
+    {
+        Notification::fake();
+        $assessment = $this->createCandidateAssessment();
+        $assessment->candidate->update(['is_cv_unread' => false]);
+
+        $validUrl = 'https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/view?usp=sharing';
+
+        $response = $this->post('/assessment/' . $assessment->token . '/submit', [
+            'submission_links' => $validUrl,
+        ]);
+
+        $response->assertSessionHas('success');
+        $this->assertTrue($assessment->candidate->fresh()->is_cv_unread);
     }
 
     public function test_assessment_submitted_notification_email_uses_branded_template()

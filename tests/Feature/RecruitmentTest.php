@@ -380,6 +380,17 @@ class RecruitmentTest extends TestCase
             ->assertJson(['success' => true, 'is_cv_unread' => false]);
 
         $this->assertFalse($candidate->fresh()->is_cv_unread);
+
+        // Moving stage to test_received re-enables the green dot
+        $this->actingAs($admin)
+            ->patchJson(route('recruitment.updateCandidate', $candidate), [
+                'field' => 'stage',
+                'value' => 'test_received',
+            ])
+            ->assertStatus(200)
+            ->assertJson(['success' => true, 'is_cv_unread' => true]);
+
+        $this->assertTrue($candidate->fresh()->is_cv_unread);
     }
 }
 

@@ -543,6 +543,11 @@ class RecruitmentController extends Controller
                 $candidate->previous_stage = null;
             }
 
+            // Highlight unread indicator when test is received
+            if ($value === 'test_received') {
+                $candidate->is_cv_unread = true;
+            }
+
             // Time-to-Hire Logic
             if (in_array($value, ['joined', 'rejected', 'offer_accepted'])) {
                 $candidate->finalized_at = now();
@@ -597,6 +602,7 @@ class RecruitmentController extends Controller
             'value' => $value,
             'previous_stage' => $candidate->previous_stage,
             'previous_stage_label' => $previousStageLabel,
+            'is_cv_unread' => (bool) $candidate->is_cv_unread,
             'pipeline_html' => $pipelineHtml
         ]);
     }

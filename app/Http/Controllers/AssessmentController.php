@@ -79,10 +79,12 @@ class AssessmentController extends Controller
             Log::error("Notification error: " . $e->getMessage());
         }
         
-        // Update candidate status
+        // Update candidate status and highlight unread submission with green dot
         $assessment->candidate->update([
             'status' => 'Assessment Submitted',
-            'stage' => 'test_received'
+            'stage' => 'test_received',
+            'previous_stage' => null,
+            'is_cv_unread' => true,
         ]);
 
         return redirect()->back()->with('success', 'Your assessment has been submitted successfully.');
