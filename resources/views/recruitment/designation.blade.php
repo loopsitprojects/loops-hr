@@ -382,7 +382,7 @@
                                                 class="cv-unread-dot group/dot flex items-center justify-center w-4 h-4 rounded-full focus:outline-none transition-all cursor-pointer shrink-0"
                                                 title="{{ $candidate->is_cv_unread ? 'Unread CV (click to mark as read)' : 'CV read (click to mark as unread)' }}"
                                                 aria-label="Toggle unread CV indicator">
-                                                <span class="cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all {{ $candidate->is_cv_unread ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)] scale-100' : 'border border-slate-300 dark:border-slate-600 bg-transparent opacity-35 group-hover/dot:opacity-100 group-hover/dot:border-emerald-400 scale-90' }}"></span>
+                                                <span class="cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all {{ $candidate->is_cv_unread ? 'bg-emerald-500 ring-1 ring-white/80 dark:ring-white/90 shadow-[0_0_8px_rgba(16,185,129,0.75)] scale-100' : 'border-2 border-slate-400 dark:border-white/80 bg-transparent opacity-80 group-hover/dot:opacity-100 group-hover/dot:border-emerald-400 scale-95' }}"></span>
                                             </button>
                                             <input type="checkbox" name="selected_candidates[]" value="{{ $candidate->id }}" class="candidate-checkbox rounded border-slate-300 text-brand-navy focus:ring-brand-navy dark:border-slate-700 dark:bg-slate-900 dark:checked:bg-brand-navy">
                                         </div>
@@ -1231,8 +1231,8 @@
                 : 'CV read (click to mark as unread)';
             if (dot) {
                 dot.className = isUnread
-                    ? 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)] scale-100'
-                    : 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all border border-slate-300 dark:border-slate-600 bg-transparent opacity-35 group-hover/dot:opacity-100 group-hover/dot:border-emerald-400 scale-90';
+                    ? 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all bg-emerald-500 ring-1 ring-white/80 dark:ring-white/90 shadow-[0_0_8px_rgba(16,185,129,0.75)] scale-100'
+                    : 'cv-dot-circle block w-2.5 h-2.5 rounded-full transition-all border-2 border-slate-400 dark:border-white/80 bg-transparent opacity-80 group-hover/dot:opacity-100 group-hover/dot:border-emerald-400 scale-95';
             }
         }
 
