@@ -473,18 +473,28 @@
                                                     style="appearance: none !important; -webkit-appearance: none !important; background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22/%3E%3C/svg%3E'); background-repeat: no-repeat; background-position: right 6px center; background-size: 0.45rem auto;"
                                                     {{ (auth()->user()->isAdmin() || auth()->user()->isHR() || auth()->user()->isHOD() || auth()->user()->isManagers() || auth()->user()->isManager()) ? '' : 'disabled' }}>
                                                     @if(auth()->user()->isAdmin() || auth()->user()->isHR() || auth()->user()->isManager() || auth()->user()->isHOD())
-                                                        {{-- Admin, HR, Operations Manager, and HOD see all options --}}
-                                                        @foreach($stages as $stageKey => $stageLabel)
+                                                        {{-- Admin, HR, Operations Manager, and HOD see all options with Benched right after Default --}}
+                                                        @php
+                                                            $dropdownStages = [];
+                                                            foreach ($stages as $k => $lbl) {
+                                                                if ($k === 'benched') continue;
+                                                                $dropdownStages[$k] = $lbl;
+                                                                if ($k === 'default' && isset($stages['benched'])) {
+                                                                    $dropdownStages['benched'] = $stages['benched'];
+                                                                }
+                                                            }
+                                                        @endphp
+                                                        @foreach($dropdownStages as $stageKey => $stageLabel)
                                                             <option value="{{ $stageKey }}" {{ $candidate->stage == $stageKey ? 'selected' : '' }}>{{ $stageLabel }}</option>
                                                         @endforeach
                                                     @else
-                                                        {{-- HOD and Managers see limited options --}}
-                                                        @if(!in_array($candidate->stage, ['1st_interview', '2nd_interview', 'benched', 'rejected']))
+                                                        {{-- Managers see limited options --}}
+                                                        @if(!in_array($candidate->stage, ['benched', '1st_interview', '2nd_interview', 'rejected']))
                                                             <option value="{{ $candidate->stage }}" selected>{{ $stages[$candidate->stage] ?? str_replace('_', ' ', $candidate->stage) }}</option>
                                                         @endif
+                                                        <option value="benched" {{ $candidate->stage == 'benched' ? 'selected' : '' }}>Benched</option>
                                                         <option value="1st_interview" {{ $candidate->stage == '1st_interview' ? 'selected' : '' }}>1st Interview</option>
                                                         <option value="2nd_interview" {{ $candidate->stage == '2nd_interview' ? 'selected' : '' }}>2nd Interview</option>
-                                                        <option value="benched" {{ $candidate->stage == 'benched' ? 'selected' : '' }}>Benched</option>
                                                         <option value="rejected" {{ $candidate->stage == 'rejected' ? 'selected' : '' }}>Rejected</option>
                                                     @endif
                                                 </select>
